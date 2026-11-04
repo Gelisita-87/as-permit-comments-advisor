@@ -2,6 +2,8 @@ import "dotenv/config";
 import crypto from "crypto";
 import express from "express";
 import OpenAI from "openai";
+import { zodTextFormat } from "openai/helpers/zod";
+import { z } from "zod/v4";
 import { ADVISOR_INSTRUCTIONS } from "./prompt.js";
 
 const app = express();
@@ -21,6 +23,25 @@ if (authEnabled && (!appUsername || !appPassword || !sessionSecret)) {
 }
 
 const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+
+const AdvisorCommentSchema = z.object({
+  comment_id: z.string(),
+  topic: z.string(),
+  complexity: z.enum(["Baja", "Media", "Alta"]),
+  recycle_risk: z.enum(["Bajo", "Medio", "Alto"]),
+  translation: z.string().nullable(),
+  meaning: z.string(),
+  actions: z.array(z.string()).min(1),
+  closure_evidence: z.string(),
+  normative_reference: z.string(),
+  alert: z.string().nullable()
+});
+
+const AdvisorAnalysisSchema = z.object({
+  code_cycle: z.enum(["FBC 2023 — 8th Edition", "FBC 2026 — 9th Edition"]),
+  disciplines: z.array(z.string()).min(1),
+  comments: z.array(AdvisorCommentSchema).min(1)
+});
 
 app.set("trust proxy", 1);
 app.use(express.json({ limit: "1mb" }));
@@ -129,8 +150,67 @@ function collectUrlCitations(value, found = new Map()) {
   return found;
 }
 
+const WEB_TOOLS = [{ type: "web_search" }];
+
 function tools() {
-  return enableWebSearch ? [{ type: "web_search" }] : undefined;
+  return enableWebSearch ? WEB_TOOLS : undefined;
+}
+
+function shouldUseWebSearch({ comments = "", context = "", question = "", codeEdition = "" } = {}) {
+  if (!enableWebSearch) return false;
+
+  const text = `${comments}\n${context}\n${question}`.toLowerCase();
+
+  // Search only when external/current/edition-specific verification is materially useful.
+  const verificationSignals = [
+    /\bfbc\b/,
+    /florida building code/,
+    /\bcode\b/,
+    /\bsection\b/,
+    /\btable\b/,
+    /\bchapter\b/,
+    /\bproduct approval\b/,
+    /\bfl#?\b/,
+    /\bnoa\b/,
+    /miami[- ]dade/,
+    /\bhvhz\b/,
+    /design pressure/,
+    /\bdp\b/,
+    /\bimpact\b/,
+    /\bwind\b/,
+    /\basce\b/,
+    /\bnec\b/,
+    /\bnfpa\b/,
+    /\bfire prevention\b/,
+    /\benergy code\b/,
+    /\baccessibility\b/,
+    /\bzoning\b/,
+    /\bsetback\b/,
+    /\bldr\b/,
+    /\bordinance\b/,
+    /\bmunicode\b/,
+    /\bflood\b/,
+    /\bbfe\b/,
+    /\bdfe\b/,
+    /\belevation certificate\b/,
+    /\bstatute\b/,
+    /\bflorida administrative code\b/,
+    /\bfac\b/,
+    /\bahj\b/,
+    /\bvariance\b/,
+    /\bapproval\b/,
+    /\brequirement\b/,
+    /\bcomply\b/
+  ];
+
+  if (verificationSignals.some(rx => rx.test(text))) return true;
+
+  // 2026 references deserve web verification when the question itself asks for normative basis.
+  if (codeEdition === "FBC_2026" && /(why|por qu[eé]|referencia|norma|requisito|require)/i.test(text)) {
+    return true;
+  }
+
+  return false;
 }
 
 app.get("/api/session", (req, res) => {
@@ -198,7 +278,9 @@ app.post("/api/analyze", requireAuth, async (req, res) => {
     }
 
     const codeEdition = clean(req.body?.codeEdition, 50);
-    const discipline = clean(req.body?.discipline, 100);
+    const disciplines = Array.isArray(req.body?.disciplines)
+      ? req.body.disciplines.map(d => clean(d, 100)).filter(Boolean).slice(0, 8)
+      : [];
     const comments = clean(req.body?.comments);
     const context = clean(req.body?.context, 2000);
 
@@ -207,12 +289,16 @@ app.post("/api/analyze", requireAuth, async (req, res) => {
       return res.status(400).json({ error: "Selecciona un Code Cycle válido antes de analizar." });
     }
 
-    if (!discipline || !comments) {
-      return res.status(400).json({ error: "Disciplina y comments son requeridos." });
+    if (!disciplines.length || !comments) {
+      return res.status(400).json({ error: "Agrega al menos una disciplina y pega los comments." });
     }
 
     const conversation = await client.conversations.create({
-      metadata: { app: "as-permit-comments-advisor", discipline, codeEdition }
+      metadata: {
+        app: "as-permit-comments-advisor",
+        disciplines: disciplines.join(","),
+        codeEdition
+      }
     });
 
     const codeLabel = codeEdition === "FBC_2023"
@@ -221,26 +307,43 @@ app.post("/api/analyze", requireAuth, async (req, res) => {
 
     const input = [
       `CODE CYCLE SELECCIONADO — OBLIGATORIO: ${codeLabel}`,
-      `DISCIPLINA SELECCIONADA: ${discipline}`,
+      `DISCIPLINAS SELECCIONADAS: ${disciplines.join(" | ")}`,
       context ? `CONTEXTO OPCIONAL PROPORCIONADO POR EL USUARIO:\n${context}` : "",
       `COMMENTS A ANALIZAR:\n${comments}`,
       "",
       "Analiza únicamente lo necesario para resolver las dudas de estos comments dentro de la disciplina seleccionada."
     ].filter(Boolean).join("\n\n");
 
-    const response = await client.responses.create({
+    const webSearchNeeded = shouldUseWebSearch({
+      comments,
+      context,
+      codeEdition
+    });
+
+    const response = await client.responses.parse({
       model,
       conversation: conversation.id,
       instructions: ADVISOR_INSTRUCTIONS,
       input: [{ role: "user", content: input }],
-      tools: tools()
+      tools: tools(),
+      tool_choice: enableWebSearch ? (webSearchNeeded ? "auto" : "none") : undefined,
+      text: {
+        format: zodTextFormat(AdvisorAnalysisSchema, "permit_comments_analysis")
+      },
+      max_output_tokens: 3500
     });
 
     const sources = [...collectUrlCitations(response.output).values()];
+    const analysisData = response.output_parsed;
+
+    if (!analysisData) {
+      throw new Error("Structured analysis was not returned by the model.");
+    }
 
     res.json({
-      analysis: response.output_text || "No se recibió texto de análisis.",
+      analysisData,
       conversationId: conversation.id,
+      webVerification: webSearchNeeded ? "auto-used-or-available" : "not-needed",
       sources
     });
   } catch (error) {
@@ -265,7 +368,9 @@ app.post("/api/follow-up", requireAuth, async (req, res) => {
     const conversationId = clean(req.body?.conversationId, 200);
     const question = clean(req.body?.question, 10000);
     const codeEdition = clean(req.body?.codeEdition, 50);
-    const discipline = clean(req.body?.discipline, 100);
+    const disciplines = Array.isArray(req.body?.disciplines)
+      ? req.body.disciplines.map(d => clean(d, 100)).filter(Boolean).slice(0, 8)
+      : [];
 
     if (!["FBC_2023", "FBC_2026"].includes(codeEdition)) {
       return res.status(400).json({ error: "La consulta no tiene un Code Cycle válido." });
@@ -275,15 +380,27 @@ app.post("/api/follow-up", requireAuth, async (req, res) => {
       return res.status(400).json({ error: "No hay una consulta activa o la pregunta está vacía." });
     }
 
+    const codeLabel = codeEdition === "FBC_2023"
+      ? "FBC 2023 — 8th Edition"
+      : "FBC 2026 — 9th Edition";
+
+    const webSearchNeeded = shouldUseWebSearch({
+      question,
+      codeEdition
+    });
+
     const response = await client.responses.create({
       model,
       conversation: conversationId,
       instructions: ADVISOR_INSTRUCTIONS,
       input: [{
         role: "user",
-        content: `DISCIPLINA: ${discipline || "No especificada"}\n\nPREGUNTA DE SEGUIMIENTO:\n${question}\n\nResponde sin Markdown ni enlaces inline.`
+        content: `CODE CYCLE OBLIGATORIO: ${codeLabel}\nDISCIPLINAS: ${disciplines.length ? disciplines.join(" | ") : "No especificadas"}\n\nPREGUNTA DE SEGUIMIENTO:\n${question}\n\nMantén el mismo code cycle. Responde sin Markdown ni enlaces inline.`
       }],
-      tools: tools()
+      tools: tools(),
+      tool_choice: enableWebSearch ? (webSearchNeeded ? "auto" : "none") : undefined,
+      text: { format: { type: "text" } },
+      max_output_tokens: 1800
     });
 
     const sources = [...collectUrlCitations(response.output).values()];
@@ -306,7 +423,7 @@ app.get("/api/health", (_req, res) => {
     model,
     webSearch: enableWebSearch,
     auth: authEnabled,
-    version: "alpha-v4-code-cycle"
+    version: "alpha-v4.3-optimized"
   });
 });
 

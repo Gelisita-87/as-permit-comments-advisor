@@ -1,6 +1,8 @@
 const $ = (id) => document.getElementById(id);
 
-const discipline = $("discipline");
+const disciplinePicker = $("disciplinePicker");
+const addDisciplineBtn = $("addDisciplineBtn");
+const disciplineChips = $("disciplineChips");
 const context = $("context");
 const comments = $("comments");
 const analyzeBtn = $("analyzeBtn");
@@ -30,11 +32,74 @@ const loginError = $("loginError");
 const logoutBtn = $("logoutBtn");
 
 let conversationId = null;
+let selectedDisciplines = [];
 let lastAnalysis = "";
+let lastAnalysisData = null;
+
 
 comments.addEventListener("input", () => {
   charCount.textContent = `${comments.value.length.toLocaleString("es")} caracteres`;
 });
+
+function addDiscipline(value) {
+  const discipline = String(value || "").trim();
+  if (!discipline || selectedDisciplines.includes(discipline)) return;
+  if (selectedDisciplines.length >= 8) {
+    showError("Puedes agregar hasta 8 disciplinas por consulta.");
+    return;
+  }
+  selectedDisciplines.push(discipline);
+  renderDisciplineChips();
+  clearError();
+}
+
+function removeDiscipline(value) {
+  selectedDisciplines = selectedDisciplines.filter(d => d !== value);
+  renderDisciplineChips();
+}
+
+function renderDisciplineChips() {
+  disciplineChips.replaceChildren();
+
+  if (!selectedDisciplines.length) {
+    const empty = document.createElement("span");
+    empty.className = "discipline-empty";
+    empty.textContent = "Aún no has agregado disciplinas.";
+    disciplineChips.appendChild(empty);
+    return;
+  }
+
+  selectedDisciplines.forEach(value => {
+    const chip = document.createElement("span");
+    chip.className = "discipline-chip";
+
+    const label = document.createElement("span");
+    label.textContent = value;
+
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.setAttribute("aria-label", `Quitar ${value}`);
+    remove.textContent = "×";
+    remove.addEventListener("click", () => removeDiscipline(value));
+
+    chip.append(label, remove);
+    disciplineChips.appendChild(chip);
+  });
+}
+
+addDisciplineBtn.addEventListener("click", () => {
+  addDiscipline(disciplinePicker.value);
+  disciplinePicker.value = "";
+});
+
+disciplinePicker.addEventListener("change", () => {
+  if (disciplinePicker.value) {
+    addDiscipline(disciplinePicker.value);
+    disciplinePicker.value = "";
+  }
+});
+
+renderDisciplineChips();
 
 
 function getSelectedCodeEdition() {
@@ -212,6 +277,108 @@ function renderBodyText(container, text) {
   }
 }
 
+
+function complexityIcon(value = "") {
+  if (value === "Alta") return "🔴";
+  if (value === "Media") return "🟡";
+  return "🟢";
+}
+
+function renderStructuredAnalysis(data) {
+  analysisText.replaceChildren();
+  analysisText.className = "analysis-cards";
+
+  if (!data || !Array.isArray(data.comments) || !data.comments.length) {
+    throw new Error("El análisis estructurado llegó vacío.");
+  }
+
+  for (const item of data.comments) {
+    const card = makeEl("article", "comment-card");
+
+    const header = makeEl("div", "comment-header");
+    const titleWrap = makeEl("div", "comment-title-wrap");
+    titleWrap.appendChild(makeEl("div", "comment-number", `COMMENT ${item.comment_id || ""}`.trim()));
+    titleWrap.appendChild(makeEl("h3", "comment-topic", item.topic || "Plan Review Comment"));
+    header.appendChild(titleWrap);
+
+    const chips = makeEl("div", "comment-chips");
+    chips.appendChild(makeEl("span", "meta-chip complexity-chip", `${complexityIcon(item.complexity)} ${item.complexity}`));
+    chips.appendChild(makeEl("span", `meta-chip ${riskClass(item.recycle_risk)}`, `Recycle: ${item.recycle_risk}`));
+    header.appendChild(chips);
+    card.appendChild(header);
+
+    const sections = [
+      ["TRADUCCIÓN", item.translation],
+      ["QUÉ SIGNIFICA", item.meaning],
+      ["QUÉ HACER", item.actions],
+      ["PARA CERRARLO", item.closure_evidence],
+      ["REFERENCIA NORMATIVA", item.normative_reference],
+      ["ALERTA", item.alert]
+    ];
+
+    for (const [name, content] of sections) {
+      if (content === null || content === undefined || content === "" || (Array.isArray(content) && !content.length)) continue;
+
+      const safeClass = name.toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/\s+/g, "-");
+
+      const section = makeEl("section", `advisor-section section-${safeClass}`);
+      section.appendChild(makeEl("h4", "advisor-section-title", name));
+
+      const body = makeEl("div", "advisor-section-body");
+      if (Array.isArray(content)) {
+        const ol = document.createElement("ol");
+        ol.className = "advisor-list";
+        for (const action of content) {
+          const li = document.createElement("li");
+          li.textContent = action;
+          ol.appendChild(li);
+        }
+        body.appendChild(ol);
+      } else {
+        body.appendChild(makeEl("p", "", content));
+      }
+
+      section.appendChild(body);
+      card.appendChild(section);
+    }
+
+    analysisText.appendChild(card);
+  }
+}
+
+function structuredToPlainText(data) {
+  if (!data?.comments?.length) return "";
+
+  const chunks = [
+    `CODE CYCLE: ${data.code_cycle || ""}`,
+    `DISCIPLINAS: ${(data.disciplines || []).join(" | ")}`
+  ];
+
+  for (const item of data.comments) {
+    const lines = [
+      "",
+      `COMMENT ${item.comment_id || ""} — ${item.topic || ""}`,
+      `COMPLEJIDAD: ${item.complexity || ""}`,
+      `RIESGO DE RECYCLE: ${item.recycle_risk || ""}`
+    ];
+
+    if (item.translation) lines.push(`TRADUCCIÓN: ${item.translation}`);
+    lines.push(`QUÉ SIGNIFICA: ${item.meaning || ""}`);
+    lines.push("QUÉ HACER:");
+    (item.actions || []).forEach((action, i) => lines.push(`${i + 1}. ${action}`));
+    lines.push(`PARA CERRARLO: ${item.closure_evidence || ""}`);
+    lines.push(`REFERENCIA NORMATIVA: ${item.normative_reference || ""}`);
+    if (item.alert) lines.push(`ALERTA: ${item.alert}`);
+
+    chunks.push(lines.join("\n"));
+  }
+
+  return chunks.join("\n");
+}
+
 function renderAnalysis(text) {
   analysisText.replaceChildren();
   analysisText.className = "analysis-cards";
@@ -325,6 +492,12 @@ analyzeBtn.addEventListener("click", async () => {
     return;
   }
 
+  if (!selectedDisciplines.length) {
+    showError("Agrega al menos una disciplina antes de analizar.");
+    disciplinePicker.focus();
+    return;
+  }
+
   if (!comments.value.trim()) {
     showError("Pega al menos un Plan Review Comment para analizar.");
     comments.focus();
@@ -345,7 +518,7 @@ analyzeBtn.addEventListener("click", async () => {
       credentials: "same-origin",
       body: JSON.stringify({
         codeEdition: selectedCodeEdition,
-        discipline: discipline.value,
+        disciplines: selectedDisciplines,
         context: context.value,
         comments: comments.value
       })
@@ -358,8 +531,9 @@ analyzeBtn.addEventListener("click", async () => {
     }
     if (!response.ok) throw new Error(data.error || "Error al analizar.");
 
-    lastAnalysis = data.analysis || "";
-    renderAnalysis(lastAnalysis);
+    lastAnalysisData = data.analysisData || null;
+    lastAnalysis = structuredToPlainText(lastAnalysisData);
+    renderStructuredAnalysis(lastAnalysisData);
     conversationId = data.conversationId;
     renderSources(data.sources);
     resultWrap.classList.remove("hidden");
@@ -400,7 +574,7 @@ async function sendFollowUp() {
       body: JSON.stringify({
         conversationId,
         codeEdition: getSelectedCodeEdition(),
-        discipline: discipline.value,
+        disciplines: selectedDisciplines,
         question: text
       })
     });
@@ -446,6 +620,9 @@ copyBtn.addEventListener("click", async () => {
 clearBtn.addEventListener("click", () => {
   context.value = "";
   comments.value = "";
+  selectedDisciplines = [];
+  renderDisciplineChips();
+  disciplinePicker.value = "";
   codeEditionInputs.forEach(input => input.checked = false);
   codeCycleWarning.classList.add("hidden");
   codeCycleWarning.textContent = "";
@@ -458,6 +635,7 @@ clearBtn.addEventListener("click", () => {
   charCount.textContent = "0 caracteres";
   conversationId = null;
   lastAnalysis = "";
+  lastAnalysisData = null;
   resultWrap.classList.add("hidden");
   sourcesWrap.classList.add("hidden");
   loadingState.classList.add("hidden");

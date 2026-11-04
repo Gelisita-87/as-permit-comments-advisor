@@ -1183,3 +1183,114 @@ select:focus, input:focus, textarea:focus {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* ===== V4.3: multiple disciplines + optimized web verification ===== */
+
+.discipline-block {
+  margin-top: 18px;
+}
+
+.discipline-add-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+.add-discipline-btn {
+  min-height: 46px;
+  padding: 0 14px;
+  border: 1px solid var(--as-teal);
+  background: white;
+  color: var(--as-teal);
+  font-size: 10.5px;
+  font-weight: 850;
+  cursor: pointer;
+}
+
+.add-discipline-btn:hover {
+  background: var(--as-teal);
+  color: white;
+}
+
+.discipline-chips {
+  min-height: 31px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+  align-items: center;
+}
+
+.discipline-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: rgba(195,219,97,.18);
+  border: 1px solid rgba(0,40,59,.16);
+  color: var(--as-teal);
+  padding: 6px 7px 6px 9px;
+  font-size: 9.5px;
+  font-weight: 800;
+}
+
+.discipline-chip button {
+  width: 18px;
+  height: 18px;
+  border: 0;
+  background: var(--as-teal);
+  color: white;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  line-height: 1;
+  padding: 0;
+}
+
+.discipline-empty {
+  color: #8a969b;
+  font-size: 10px;
+  font-style: italic;
+}
+
+.comments-label-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.comments-label-row label {
+  margin-bottom: 8px;
+}
+
+.web-auto-chip {
+  margin-bottom: 8px;
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 6px;
+  background: #f4f7f8;
+  border: 1px solid #d9e1e4;
+  color: #6e7d84;
+  font-size: 7.8px;
+  font-weight: 900;
+  letter-spacing: .08em;
+  white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  .discipline-add-row {
+    grid-template-columns: 1fr;
+  }
+
+  .comments-label-row {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .web-auto-chip {
+    margin-top: -4px;
+  }
+}

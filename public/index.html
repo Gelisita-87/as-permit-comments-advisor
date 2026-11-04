@@ -114,31 +114,43 @@
             <div id="codeCycleWarning" class="code-cycle-warning hidden"></div>
           </div>
 
-          <label for="discipline">Disciplina</label>
-          <select id="discipline">
-            <option value="ARCHITECTURE">Architecture</option>
-            <option value="STRUCTURAL">Structural</option>
-            <option value="ELECTRICAL">Electrical</option>
-            <option value="MECHANICAL">Mechanical</option>
-            <option value="PLUMBING">Plumbing</option>
-            <option value="FUEL GAS">Fuel Gas</option>
-            <option value="FIRE ALARM">Fire Alarm</option>
-            <option value="FIRE SPRINKLER">Fire Sprinkler</option>
-            <option value="CIVIL">Civil</option>
-            <option value="LANDSCAPE">Landscape</option>
-            <option value="OSTDS / SEPTIC">OSTDS / Septic</option>
-            <option value="POOL">Pool</option>
-            <option value="ENERGY">Energy</option>
-            <option value="ZONING">Zoning</option>
-            <option value="PRODUCT APPROVAL">Product Approval</option>
-            <option value="ADMINISTRATIVE">Administrative</option>
-            <option value="OTHER">Other / Specialist</option>
-          </select>
+          <div class="discipline-block">
+            <label for="disciplinePicker">Disciplinas involucradas <span>puedes agregar varias</span></label>
+            <div class="discipline-add-row">
+              <select id="disciplinePicker">
+                <option value="">Seleccionar disciplina…</option>
+                <option value="ARCHITECTURE">Architecture</option>
+                <option value="STRUCTURAL">Structural</option>
+                <option value="ELECTRICAL">Electrical</option>
+                <option value="MECHANICAL">Mechanical</option>
+                <option value="PLUMBING">Plumbing</option>
+                <option value="FUEL GAS">Fuel Gas</option>
+                <option value="FIRE ALARM">Fire Alarm</option>
+                <option value="FIRE SPRINKLER">Fire Sprinkler</option>
+                <option value="CIVIL">Civil</option>
+                <option value="LANDSCAPE">Landscape</option>
+                <option value="OSTDS / SEPTIC">OSTDS / Septic</option>
+                <option value="POOL">Pool</option>
+                <option value="ENERGY">Energy</option>
+                <option value="ZONING">Zoning</option>
+                <option value="SURVEYOR">Surveyor</option>
+                <option value="PRODUCT APPROVAL">Product Approval</option>
+                <option value="ADMINISTRATIVE">Administrative</option>
+                <option value="OWNER / CLIENT">Owner / Client</option>
+                <option value="OTHER / SPECIALIST">Other / Specialist</option>
+              </select>
+              <button id="addDisciplineBtn" class="add-discipline-btn" type="button">+ Agregar</button>
+            </div>
+            <div id="disciplineChips" class="discipline-chips" aria-live="polite"></div>
+          </div>
 
           <label for="context">Contexto opcional <span>AHJ, permit type, code edition, cycle, etc.</span></label>
           <input id="context" type="text" placeholder="Ej. City of Miami · Residential Addition · 2nd Review" />
 
-          <label for="comments">Plan Review Comments</label>
+          <div class="comments-label-row">
+            <label for="comments">Plan Review Comments</label>
+            <span class="web-auto-chip">WEB VERIFICATION · AUTO</span>
+          </div>
           <textarea id="comments" placeholder="Paste your comment(s) here...
 
 Ej.

@@ -130,3 +130,26 @@ Before December 31, 2026, selecting FBC 2026 displays a transition warning in th
 
 The user-provided transparent PNG is now used directly throughout the interface.
 Gray logo containers and blend modes were removed so the original brand colors render accurately.
+
+
+## V4.2 — Structured Outputs
+
+Main comment analysis now uses OpenAI Responses API Structured Outputs with a Zod schema.
+The browser no longer depends on parsing free-form model text. Sources remain separate from the analysis cards.
+This prevents the prior issue where web sources appeared but the analysis body could render blank.
+
+
+## V4.3 — Cost / Context Optimization + Multiple Disciplines
+
+Changes:
+- compact Master Prompt while preserving the critical Florida permitting rules;
+- stable instructions are kept separate from dynamic code cycle, disciplines, context and comments to improve prompt-cache reuse;
+- web-search tool definition remains stable, but tool use is AUTO:
+  - simple comments can run without web search;
+  - code/AHJ/HVHZ/Product Approval/zoning/NEC/NFPA/ASCE/etc. comments can use current verification;
+- main output is capped to reduce unnecessary generation;
+- follow-up output is capped separately;
+- one consultation can now include multiple disciplines;
+- disciplines are added as removable chips rather than a single fixed dropdown.
+
+The code cycle remains mandatory and singular: a consultation must be under either FBC 2023 or FBC 2026, never both.
