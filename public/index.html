@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="AI-assisted Florida Permit Comments Advisor for discipline managers." />
+  <title>Permit Comments Advisor</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="mark">PA</div>
+      <div>
+        <div class="brand-title">Permit Comments Advisor</div>
+        <div class="brand-subtitle">Florida · AI-assisted manager guidance</div>
+      </div>
+    </div>
+    <div class="status-dot"><span></span> Internal advisory tool</div>
+  </header>
+
+  <main class="shell">
+    <section class="hero">
+      <div class="eyebrow">CONSULTA POR DISCIPLINA</div>
+      <h1>Entiende el comment.<br><span>Decide qué revisar.</span></h1>
+      <p>Pega únicamente los Plan Review Comments sobre los que tengas dudas. El Advisor te ayuda a interpretarlos y a definir qué revisar para el resubmittal.</p>
+    </section>
+
+    <section class="notice" aria-label="Aviso de inteligencia artificial">
+      <div class="notice-icon">!</div>
+      <div>
+        <strong>AI Advisory Notice</strong>
+        <p>Esta herramienta ofrece orientación asistida por IA. No constituye una determinación final de código, opinión profesional ni confirmación de cumplimiento. Verifica requisitos técnicos, interpretaciones y acciones correctivas con el profesional responsable y/o la AHJ antes de implementar o resometer.</p>
+      </div>
+    </section>
+
+    <section class="workspace">
+      <article class="panel input-panel">
+        <div class="panel-head">
+          <div>
+            <div class="step">01</div>
+            <h2>Tu consulta</h2>
+          </div>
+          <button id="clearBtn" class="ghost-btn" type="button">Limpiar</button>
+        </div>
+
+        <label for="discipline">Disciplina</label>
+        <select id="discipline">
+          <option value="ARCHITECTURE">Architecture</option>
+          <option value="STRUCTURAL">Structural</option>
+          <option value="ELECTRICAL">Electrical</option>
+          <option value="MECHANICAL">Mechanical</option>
+          <option value="PLUMBING">Plumbing</option>
+          <option value="FUEL GAS">Fuel Gas</option>
+          <option value="FIRE ALARM">Fire Alarm</option>
+          <option value="FIRE SPRINKLER">Fire Sprinkler</option>
+          <option value="CIVIL">Civil</option>
+          <option value="LANDSCAPE">Landscape</option>
+          <option value="OSTDS / SEPTIC">OSTDS / Septic</option>
+          <option value="POOL">Pool</option>
+          <option value="ENERGY">Energy</option>
+          <option value="ZONING">Zoning</option>
+          <option value="PRODUCT APPROVAL">Product Approval</option>
+          <option value="ADMINISTRATIVE">Administrative</option>
+          <option value="OTHER">Other / Specialist</option>
+        </select>
+
+        <label for="context">Contexto opcional <span>AHJ, permit type, code edition, cycle, etc.</span></label>
+        <input id="context" type="text" placeholder="Ej. City of Miami · Residential Addition · 2nd Review" />
+
+        <label for="comments">Plan Review Comments</label>
+        <textarea id="comments" placeholder="Paste your comment(s) here...
+
+Ej.
+1. Provide current Florida Product Approval for proposed exterior doors.
+2. Previous comment remains. Clarify..." spellcheck="false"></textarea>
+
+        <div class="input-footer">
+          <span id="charCount">0 caracteres</span>
+          <button id="analyzeBtn" class="primary-btn" type="button">
+            <span>Analyze Comments</span>
+            <span class="arrow">→</span>
+          </button>
+        </div>
+      </article>
+
+      <article class="panel result-panel">
+        <div class="panel-head">
+          <div>
+            <div class="step">02</div>
+            <h2>Advisor</h2>
+          </div>
+          <button id="copyBtn" class="ghost-btn" type="button" disabled>Copiar análisis</button>
+        </div>
+
+        <div id="emptyState" class="empty-state">
+          <div class="empty-symbol">⌁</div>
+          <h3>Listo para analizar</h3>
+          <p>El resultado se organizará por comment con traducción, significado, acción recomendada, evidencia de cierre, complejidad y riesgo de recycle.</p>
+        </div>
+
+        <div id="loadingState" class="loading hidden">
+          <div class="spinner"></div>
+          <div>
+            <strong>Analizando comments…</strong>
+            <p>Interpretando requisitos y verificando referencias cuando sea necesario.</p>
+          </div>
+        </div>
+
+        <div id="resultWrap" class="hidden">
+          <div id="analysisText" class="analysis-text"></div>
+          <div id="sourcesWrap" class="sources hidden">
+            <h3>Fuentes consultadas</h3>
+            <div id="sourcesList"></div>
+          </div>
+
+          <div class="follow-up">
+            <div class="follow-head">
+              <div>
+                <div class="step small">03</div>
+                <h3>¿Tienes otra duda sobre estos comments?</h3>
+              </div>
+            </div>
+            <div id="chatHistory" class="chat-history"></div>
+            <div class="ask-row">
+              <textarea id="question" rows="2" placeholder="Ej. ¿Esto requiere modificar planos o solo adjuntar el Product Approval?"></textarea>
+              <button id="askBtn" class="ask-btn" type="button" aria-label="Enviar pregunta">↑</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="errorBox" class="error hidden"></div>
+      </article>
+    </section>
+
+    <footer>
+      <span>Permit Comments Advisor</span>
+      <span>AI-assisted guidance · Human verification required</span>
+    </footer>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
