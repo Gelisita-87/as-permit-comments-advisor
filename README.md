@@ -91,3 +91,42 @@ Prompt development by: **Willy & Geli**
 ## Visual refresh
 
 UI updated to an Architectural Solutions-inspired graphic environment using the user-provided brand reference: teal `#00283B`, lime `#C3DB61`, light gray `#E8EAEC`, geometric architectural shapes, ALPHA-TEST status, and prompt credit to Willy & Geli.
+
+
+## V3 — Presentation + Security
+
+This version:
+- renders Advisor results as structured visual cards instead of raw Markdown;
+- removes visible `**`, `##`, inline Markdown links and similar formatting artifacts;
+- keeps verified web sources in a separate Sources area;
+- adds internal username/password access;
+- uses an HttpOnly signed session cookie with a 12-hour expiration;
+- includes basic brute-force protection for login attempts;
+- includes a configurable hourly AI-request limit to help control API cost.
+
+Required Render environment variables for secure access:
+- `AUTH_ENABLED=true`
+- `APP_USERNAME=<internal username>`
+- `APP_PASSWORD=<strong password>`
+- `SESSION_SECRET=<long random secret>`
+- `MAX_REQUESTS_PER_HOUR=50`
+
+For production beyond ALPHA, move to corporate SSO / identity provider rather than shared credentials.
+
+
+## V4 — Mandatory Florida Code Cycle
+
+Every analysis now requires the Manager to select one code cycle before the API request is allowed:
+
+- `FBC 2023 — 8th Edition` — effective December 31, 2023.
+- `FBC 2026 — 9th Edition` — effective December 31, 2026.
+
+The selected edition is sent to the backend and injected into the Advisor instructions and every follow-up request. The prompt expressly prohibits mixing code editions.
+
+Before December 31, 2026, selecting FBC 2026 displays a transition warning in the UI. The application does not independently determine legal applicability to a specific permit; the selected cycle is the Manager-requested analytical framework.
+
+
+## V4.1 — Transparent Architectural Solutions Logo
+
+The user-provided transparent PNG is now used directly throughout the interface.
+Gray logo containers and blend modes were removed so the original brand colors render accurately.

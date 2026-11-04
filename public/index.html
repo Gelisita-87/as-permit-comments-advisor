@@ -32,10 +32,14 @@
   <div class="app-shell">
     <header class="mobile-brand">
       <img src="/archisolut-logo.png" alt="Architectural Solutions" />
-      <span class="alpha-chip">ALPHA-TEST</span>
+      <div class="mobile-actions"><span class="security-chip">SECURE ACCESS</span><span class="alpha-chip">ALPHA-TEST</span></div>
     </header>
 
     <main class="main-content">
+      <div class="session-bar">
+        <span><span class="lock-dot"></span> Secure internal access</span>
+        <button id="logoutBtn" class="logout-btn" type="button">Cerrar sesión</button>
+      </div>
       <section class="hero">
         <div class="hero-kicker">
           <span class="kicker-line"></span>
@@ -76,6 +80,38 @@
               </div>
             </div>
             <button id="clearBtn" class="ghost-btn" type="button">Limpiar</button>
+          </div>
+
+
+          <div class="code-cycle-block">
+            <div class="code-cycle-heading">
+              <div>
+                <label class="code-cycle-title">Code Cycle <span class="required-mark">OBLIGATORIO</span></label>
+                <p>Selecciona la edición que gobierna esta consulta. El Advisor no mezclará ciclos normativos.</p>
+              </div>
+            </div>
+
+            <div class="code-cycle-options" id="codeCycleOptions">
+              <label class="code-option">
+                <input type="radio" name="codeEdition" value="FBC_2023" />
+                <span class="code-option-card">
+                  <span class="code-year">FBC 2023</span>
+                  <span class="code-edition">8th Edition</span>
+                  <span class="code-date">Effective Dec. 31, 2023</span>
+                </span>
+              </label>
+
+              <label class="code-option code-option-future">
+                <input type="radio" name="codeEdition" value="FBC_2026" />
+                <span class="code-option-card">
+                  <span class="code-year">FBC 2026</span>
+                  <span class="code-edition">9th Edition</span>
+                  <span class="code-date">Effective Dec. 31, 2026</span>
+                </span>
+              </label>
+            </div>
+
+            <div id="codeCycleWarning" class="code-cycle-warning hidden"></div>
           </div>
 
           <label for="discipline">Disciplina</label>
@@ -129,6 +165,11 @@ Ej.
               </div>
             </div>
             <button id="copyBtn" class="ghost-btn" type="button" disabled>Copiar análisis</button>
+          </div>
+
+          <div id="selectedCodeBanner" class="selected-code-banner hidden">
+            <span>CODE CYCLE</span>
+            <strong id="selectedCodeText"></strong>
           </div>
 
           <div id="emptyState" class="empty-state">
@@ -193,6 +234,33 @@ Ej.
         </div>
       </footer>
     </main>
+  </div>
+
+
+  <div id="loginOverlay" class="login-overlay hidden" aria-modal="true" role="dialog">
+    <div class="login-card">
+      <div class="login-brand">
+        <img src="/archisolut-logo.png" alt="Architectural Solutions" />
+      </div>
+      <div class="login-alpha">ALPHA-TEST</div>
+      <h2>AS Permit Comments Advisor</h2>
+      <p>Acceso interno protegido</p>
+
+      <label for="loginUsername">Usuario</label>
+      <input id="loginUsername" type="text" autocomplete="username" />
+
+      <label for="loginPassword">Contraseña</label>
+      <input id="loginPassword" type="password" autocomplete="current-password" />
+
+      <button id="loginBtn" class="login-btn" type="button">Ingresar</button>
+      <div id="loginError" class="login-error hidden"></div>
+
+      <div class="login-notice">
+        <strong>AI Advisory Tool</strong>
+        <span>Uso interno. La orientación generada por IA debe ser verificada por el profesional responsable y/o la AHJ.</span>
+      </div>
+      <div class="login-credit">Prompt development by: <strong>Willy &amp; Geli</strong></div>
+    </div>
   </div>
 
   <script src="/app.js"></script>

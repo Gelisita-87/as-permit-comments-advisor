@@ -17,6 +17,17 @@ const sourcesList = $("sourcesList");
 const question = $("question");
 const askBtn = $("askBtn");
 const chatHistory = $("chatHistory");
+const codeEditionInputs = [...document.querySelectorAll('input[name="codeEdition"]')];
+const codeCycleWarning = $("codeCycleWarning");
+const selectedCodeBanner = $("selectedCodeBanner");
+const selectedCodeText = $("selectedCodeText");
+
+const loginOverlay = $("loginOverlay");
+const loginUsername = $("loginUsername");
+const loginPassword = $("loginPassword");
+const loginBtn = $("loginBtn");
+const loginError = $("loginError");
+const logoutBtn = $("logoutBtn");
 
 let conversationId = null;
 let lastAnalysis = "";
@@ -24,6 +35,36 @@ let lastAnalysis = "";
 comments.addEventListener("input", () => {
   charCount.textContent = `${comments.value.length.toLocaleString("es")} caracteres`;
 });
+
+
+function getSelectedCodeEdition() {
+  return document.querySelector('input[name="codeEdition"]:checked')?.value || "";
+}
+
+function codeEditionLabel(value) {
+  if (value === "FBC_2023") return "FBC 2023 — 8th Edition";
+  if (value === "FBC_2026") return "FBC 2026 — 9th Edition";
+  return "";
+}
+
+function updateCodeCycleUI() {
+  const selected = getSelectedCodeEdition();
+  codeCycleWarning.classList.add("hidden");
+  codeCycleWarning.textContent = "";
+
+  if (selected === "FBC_2026") {
+    const effective = new Date("2026-12-31T00:00:00");
+    if (new Date() < effective) {
+      codeCycleWarning.textContent = "FBC 2026 — 9th Edition entra en vigor el 31 de diciembre de 2026. Úsalo antes de esa fecha solo cuando el proyecto requiera análisis prospectivo bajo ese ciclo y confirma su aplicabilidad al permit.";
+      codeCycleWarning.classList.remove("hidden");
+    }
+  }
+}
+
+codeEditionInputs.forEach(input => {
+  input.addEventListener("change", updateCodeCycleUI);
+});
+
 
 function showError(message) {
   errorBox.textContent = message;
@@ -64,14 +105,234 @@ function renderSources(sources = []) {
   sourcesWrap.classList.remove("hidden");
 }
 
+function stripMarkdownArtifacts(text = "") {
+  return text
+    .replace(/\*\*/g, "")
+    .replace(/^#{1,6}\s*/gm, "")
+    .replace(/`/g, "")
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, "$1")
+    .trim();
+}
+
+function splitComments(text) {
+  const cleaned = stripMarkdownArtifacts(text);
+  const parts = cleaned.split(/(?=^COMMENT\s+#?[^\n]*$)/gmi).map(x => x.trim()).filter(Boolean);
+  return parts.length ? parts : [cleaned];
+}
+
+function extractSections(block) {
+  const sectionNames = [
+    "TRADUCCIÓN",
+    "QUÉ SIGNIFICA",
+    "QUÉ HACER",
+    "PARA CERRARLO",
+    "REFERENCIA NORMATIVA",
+    "ALERTA"
+  ];
+
+  const lines = block.split(/\r?\n/);
+  const data = {
+    title: lines.shift()?.trim() || "COMMENT",
+    topic: "",
+    complexity: "",
+    risk: "",
+    sections: {}
+  };
+
+  let active = null;
+  for (const rawLine of lines) {
+    const line = rawLine.trimEnd();
+    const trimmed = line.trim();
+    if (!trimmed) {
+      if (active) data.sections[active] += "\n";
+      continue;
+    }
+
+    if (/^TEMA\s*:/i.test(trimmed)) {
+      data.topic = trimmed.replace(/^TEMA\s*:/i, "").trim();
+      continue;
+    }
+    if (/^COMPLEJIDAD\s*:/i.test(trimmed)) {
+      data.complexity = trimmed.replace(/^COMPLEJIDAD\s*:/i, "").trim();
+      continue;
+    }
+    if (/^RIESGO DE RECYCLE\s*:/i.test(trimmed)) {
+      data.risk = trimmed.replace(/^RIESGO DE RECYCLE\s*:/i, "").trim();
+      continue;
+    }
+
+    const found = sectionNames.find(name => new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*:`, "i").test(trimmed));
+    if (found) {
+      active = found;
+      const after = trimmed.slice(trimmed.indexOf(":") + 1).trim();
+      data.sections[active] = after;
+      continue;
+    }
+
+    if (active) {
+      data.sections[active] += (data.sections[active] ? "\n" : "") + trimmed;
+    }
+  }
+
+  return data;
+}
+
+function makeEl(tag, className, text) {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  if (text !== undefined && text !== null) el.textContent = text;
+  return el;
+}
+
+function riskClass(value = "") {
+  const v = value.toLowerCase();
+  if (v.includes("alto")) return "risk-high";
+  if (v.includes("medio")) return "risk-medium";
+  return "risk-low";
+}
+
+function renderBodyText(container, text) {
+  const lines = String(text || "").split(/\n+/).map(x => x.trim()).filter(Boolean);
+  const numbered = lines.filter(x => /^\d+\.\s+/.test(x));
+
+  if (numbered.length >= Math.max(1, Math.ceil(lines.length / 2))) {
+    const ol = document.createElement("ol");
+    ol.className = "advisor-list";
+    for (const line of lines) {
+      const li = document.createElement("li");
+      li.textContent = line.replace(/^\d+\.\s+/, "");
+      ol.appendChild(li);
+    }
+    container.appendChild(ol);
+    return;
+  }
+
+  for (const line of lines) {
+    container.appendChild(makeEl("p", "", line));
+  }
+}
+
+function renderAnalysis(text) {
+  analysisText.replaceChildren();
+  analysisText.className = "analysis-cards";
+
+  const blocks = splitComments(text);
+  for (const block of blocks) {
+    const data = extractSections(block);
+    const card = makeEl("article", "comment-card");
+
+    const header = makeEl("div", "comment-header");
+    const titleWrap = makeEl("div", "comment-title-wrap");
+    titleWrap.appendChild(makeEl("div", "comment-number", data.title));
+    titleWrap.appendChild(makeEl("h3", "comment-topic", data.topic || "Plan Review Comment"));
+    header.appendChild(titleWrap);
+
+    const chips = makeEl("div", "comment-chips");
+    if (data.complexity) chips.appendChild(makeEl("span", "meta-chip complexity-chip", data.complexity));
+    if (data.risk) chips.appendChild(makeEl("span", `meta-chip ${riskClass(data.risk)}`, `Recycle: ${data.risk}`));
+    header.appendChild(chips);
+    card.appendChild(header);
+
+    const preferredOrder = [
+      "TRADUCCIÓN",
+      "QUÉ SIGNIFICA",
+      "QUÉ HACER",
+      "PARA CERRARLO",
+      "REFERENCIA NORMATIVA",
+      "ALERTA"
+    ];
+
+    for (const name of preferredOrder) {
+      const content = data.sections[name]?.trim();
+      if (!content) continue;
+
+      const section = makeEl("section", `advisor-section section-${name.toLowerCase().replace(/\s+/g, "-").replace(/[áéíóúñ]/g, "")}`);
+      section.appendChild(makeEl("h4", "advisor-section-title", name));
+      const body = makeEl("div", "advisor-section-body");
+      renderBodyText(body, content);
+      section.appendChild(body);
+      card.appendChild(section);
+    }
+
+    analysisText.appendChild(card);
+  }
+}
+
+async function checkSession() {
+  try {
+    const response = await fetch("/api/session", { credentials: "same-origin" });
+    const data = await response.json();
+    if (data.authenticated || data.authEnabled === false) {
+      loginOverlay.classList.add("hidden");
+      return true;
+    }
+  } catch {}
+  loginOverlay.classList.remove("hidden");
+  setTimeout(() => loginUsername.focus(), 50);
+  return false;
+}
+
+async function doLogin() {
+  loginError.classList.add("hidden");
+  loginBtn.disabled = true;
+
+  try {
+    const response = await fetch("/api/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({
+        username: loginUsername.value,
+        password: loginPassword.value
+      })
+    });
+
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "No fue posible iniciar sesión.");
+
+    loginPassword.value = "";
+    loginOverlay.classList.add("hidden");
+  } catch (error) {
+    loginError.textContent = error.message;
+    loginError.classList.remove("hidden");
+  } finally {
+    loginBtn.disabled = false;
+  }
+}
+
+loginBtn?.addEventListener("click", doLogin);
+loginPassword?.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") doLogin();
+});
+loginUsername?.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") loginPassword.focus();
+});
+
+logoutBtn?.addEventListener("click", async () => {
+  await fetch("/api/logout", { method: "POST", credentials: "same-origin" });
+  loginPassword.value = "";
+  loginOverlay.classList.remove("hidden");
+  loginUsername.focus();
+});
+
 analyzeBtn.addEventListener("click", async () => {
   clearError();
+
+  const selectedCodeEdition = getSelectedCodeEdition();
+  if (!selectedCodeEdition) {
+    showError("Selecciona obligatoriamente el Code Cycle: FBC 2023 — 8th Edition o FBC 2026 — 9th Edition.");
+    document.getElementById("codeCycleOptions")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    return;
+  }
 
   if (!comments.value.trim()) {
     showError("Pega al menos un Plan Review Comment para analizar.");
     comments.focus();
     return;
   }
+
+  selectedCodeText.textContent = codeEditionLabel(selectedCodeEdition);
+  selectedCodeBanner.classList.remove("hidden");
 
   setLoading(true);
   conversationId = null;
@@ -81,7 +342,9 @@ analyzeBtn.addEventListener("click", async () => {
     const response = await fetch("/api/analyze", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
       body: JSON.stringify({
+        codeEdition: selectedCodeEdition,
         discipline: discipline.value,
         context: context.value,
         comments: comments.value
@@ -89,10 +352,14 @@ analyzeBtn.addEventListener("click", async () => {
     });
 
     const data = await response.json();
+    if (response.status === 401) {
+      loginOverlay.classList.remove("hidden");
+      throw new Error("Tu sesión terminó. Ingresa nuevamente.");
+    }
     if (!response.ok) throw new Error(data.error || "Error al analizar.");
 
     lastAnalysis = data.analysis || "";
-    analysisText.textContent = lastAnalysis;
+    renderAnalysis(lastAnalysis);
     conversationId = data.conversationId;
     renderSources(data.sources);
     resultWrap.classList.remove("hidden");
@@ -129,21 +396,26 @@ async function sendFollowUp() {
     const response = await fetch("/api/follow-up", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
       body: JSON.stringify({
         conversationId,
+        codeEdition: getSelectedCodeEdition(),
         discipline: discipline.value,
         question: text
       })
     });
 
     const data = await response.json();
+    if (response.status === 401) {
+      loginOverlay.classList.remove("hidden");
+      throw new Error("Tu sesión terminó. Ingresa nuevamente.");
+    }
     if (!response.ok) throw new Error(data.error || "Error en la consulta.");
 
-    pending.textContent = data.answer || "No se recibió respuesta.";
+    pending.textContent = stripMarkdownArtifacts(data.answer || "No se recibió respuesta.");
     if (data.sources?.length) {
       const mini = document.createElement("div");
-      mini.style.marginTop = "8px";
-      mini.style.fontSize = "11px";
+      mini.className = "mini-source-note";
       mini.textContent = `Fuentes verificadas: ${data.sources.length}`;
       pending.appendChild(mini);
     }
@@ -165,7 +437,7 @@ function appendChat(text, role) {
 
 copyBtn.addEventListener("click", async () => {
   if (!lastAnalysis) return;
-  await navigator.clipboard.writeText(lastAnalysis);
+  await navigator.clipboard.writeText(stripMarkdownArtifacts(lastAnalysis));
   const old = copyBtn.textContent;
   copyBtn.textContent = "Copiado";
   setTimeout(() => copyBtn.textContent = old, 1200);
@@ -174,8 +446,13 @@ copyBtn.addEventListener("click", async () => {
 clearBtn.addEventListener("click", () => {
   context.value = "";
   comments.value = "";
+  codeEditionInputs.forEach(input => input.checked = false);
+  codeCycleWarning.classList.add("hidden");
+  codeCycleWarning.textContent = "";
+  selectedCodeBanner.classList.add("hidden");
+  selectedCodeText.textContent = "";
   question.value = "";
-  analysisText.textContent = "";
+  analysisText.replaceChildren();
   chatHistory.replaceChildren();
   sourcesList.replaceChildren();
   charCount.textContent = "0 caracteres";
@@ -189,3 +466,5 @@ clearBtn.addEventListener("click", () => {
   clearError();
   comments.focus();
 });
+
+checkSession();
