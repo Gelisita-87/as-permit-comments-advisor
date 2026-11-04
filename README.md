@@ -1,4 +1,4 @@
-# Permit Comments Advisor — MVP
+# AS Permit Comments Advisor — MVP
 
 Aplicación web externa de consulta para Managers que necesitan interpretar Plan Review Comments de Florida sin usar una cuenta de ChatGPT.
 
@@ -86,3 +86,8 @@ Las reglas del Advisor están en `prompt.js` para poder ajustarlas sin modificar
 **ALPHA-TEST** — versión interna en evaluación.
 
 Prompt development by: **Willy & Geli**
+
+
+## Visual refresh
+
+UI updated to an Architectural Solutions-inspired graphic environment using the user-provided brand reference: teal `#00283B`, lime `#C3DB61`, light gray `#E8EAEC`, geometric architectural shapes, ALPHA-TEST status, and prompt credit to Willy & Geli.
