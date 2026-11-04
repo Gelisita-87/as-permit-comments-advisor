@@ -79,3 +79,10 @@ Las conversaciones de seguimiento se crean por consulta. Este MVP no implementa 
 ## Prompt
 
 Las reglas del Advisor están en `prompt.js` para poder ajustarlas sin modificar el frontend.
+
+
+## Estado de la versión
+
+**ALPHA-TEST** — versión interna en evaluación.
+
+Prompt development by: **Willy & Geli**
